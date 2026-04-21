@@ -1,55 +1,62 @@
-//! Monadic implementation: uses Rust macros to simplify
-//! the look and feel of the code.
+//! Monadic solver with Haskell-style `do`-notation via the [`mdo!`] macro.
+//!
+//! Same semantics as [`MonadicSolver`] — still the `Iterator` monad, still
+//! the same runtime cost — but the macro collapses the nested closures
+//! into line-per-binding syntax. The point is purely ergonomic: it
+//! demonstrates how far syntax-level macros can get in approximating
+//! `do`-notation without true higher-kinded types.
+//!
+//! [`mdo!`]: crate::mdo
+//! [`MonadicSolver`]: crate::monadic::MonadicSolver
 
-use types::Solution;
-use utils::{to_number, is_in};
+use crate::iter_monad::ret;
+use crate::mdo;
+use crate::types::{AlphameticSolver, Digit, Solution};
+use crate::utils::to_money_value;
 
-// Use the `Iterator` monad.
-use iter_monad::{ret, mzero};
+/// Monadic solver using macros for do-notation syntax.
+pub struct MonadicSyntaxSolver;
 
-/// Compute all solutions to `SEND+MORE=MONEY`, monadically, using macros.
-///
-/// Note that we really compute an `Iterator`, and could return that,
-/// but for simplicity, we collect into a `Vec` for consistency with
-/// the imperative API.
-///
-/// # Examples:
-///
-/// ```
-/// # use send_more_money::constants::DIGITS;
-/// # use send_more_money::monadic_syntax::solutions;
-/// assert_eq!(solutions(&DIGITS), vec![(9567, 1085, 10652)]);
-/// ```
-pub fn solutions(digits: &[usize]) -> Vec<Solution> {
-    let result = mdo! {
-        s =<< digits.iter().cloned()
-            .filter(move |&z| !is_in(z, &[0]));
-        e =<< digits.iter().cloned()
-            .filter(move |&z| !is_in(z, &[s]));
-        n =<< digits.iter().cloned()
-            .filter(move |&z| !is_in(z, &[s,e]));
-        d =<< digits.iter().cloned()
-            .filter(move |&z| !is_in(z, &[s,e,n]));
+impl AlphameticSolver for MonadicSyntaxSolver {
+    fn solve(&self, digits: &[Digit]) -> Vec<Solution> {
+        mdo! {
+            s =<< digits.iter().copied()
+                .filter(move |&z| ![Digit(0)].contains(&z));
+            e =<< digits.iter().copied()
+                .filter(move |&z| ![s].contains(&z));
+            n =<< digits.iter().copied()
+                .filter(move |&z| ![s,e].contains(&z));
+            d =<< digits.iter().copied()
+                .filter(move |&z| ![s,e,n].contains(&z));
 
-        let send = to_number(&[s,e,n,d]);
+            let send = to_money_value(&[s,e,n,d]);
 
-        m =<< digits.iter().cloned()
-            .filter(move |&z| !is_in(z, &[0,s,e,n,d]));
-        o =<< digits.iter().cloned()
-            .filter(move |&z| !is_in(z, &[s,e,n,d,m]));
-        r =<< digits.iter().cloned()
-            .filter(move |&z| !is_in(z, &[s,e,n,d,m,o]));
+            m =<< digits.iter().copied()
+                .filter(move |&z| ![Digit(0),s,e,n,d].contains(&z));
+            o =<< digits.iter().copied()
+                .filter(move |&z| ![s,e,n,d,m].contains(&z));
+            r =<< digits.iter().copied()
+                .filter(move |&z| ![s,e,n,d,m,o].contains(&z));
 
-        let more = to_number(&[m,o,r,e]);
+            let more = to_money_value(&[m,o,r,e]);
 
-        y =<< digits.iter().cloned()
-            .filter(move |&z| !is_in(z, &[s,e,n,d,m,o,r]));
+            y =<< digits.iter().copied()
+                .filter(move |&z| ![s,e,n,d,m,o,r].contains(&z));
 
-        let money = to_number(&[m,o,n,e,y]);
+            let money = to_money_value(&[m,o,n,e,y]);
 
-        when send + more == money;
-        ret ret((send, more, money))
-    }.collect();
+            when send.0 + more.0 == money.0;
+            ret ret(Solution { send, more, money })
+        }
+        .collect()
+    }
 
-    result
+    fn name(&self) -> &'static str {
+        "Monadic Syntax"
+    }
+}
+
+/// Backward compatibility.
+pub fn solutions(digits: &[Digit]) -> Vec<Solution> {
+    MonadicSyntaxSolver.solve(digits)
 }

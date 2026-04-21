@@ -1,45 +1,88 @@
-//! The intuitive imperative implementation.
+//! Imperative solver with the [`DigitSet`] bitmask optimization.
+//!
+//! Structurally identical to [`NaiveSolver`] — nested `for` loops over
+//! the digit alphabet — but membership tests are `O(1)` bitmask lookups
+//! instead of `O(n)` slice scans. Comparing the two in the bench table
+//! isolates the cost of the data-structure choice from the paradigm
+//! choice.
+//!
+//! [`NaiveSolver`]: crate::naive::NaiveSolver
 
-use types::Solution;
-use utils::{to_number, is_in};
+use crate::types::{AlphameticSolver, Digit, Solution};
+use crate::utils::{DigitSet, to_money_value};
 
-/// Compute all solutions to `SEND+MORE=MONEY`, imperatively.
-///
-/// Use nested `for` loops with `if` guards. In the inner loop,
-/// mutate a `Vec` of solutions seen so far. At the end, return the
-/// `Vec` of all solutions.
-///
-/// # Examples:
-///
-/// ```
-/// # use send_more_money::constants::DIGITS;
-/// # use send_more_money::monadic::solutions;
-/// assert_eq!(solutions(&DIGITS), vec![(9567, 1085, 10652)]);
-/// ```
-pub fn solutions(digits: &[usize]) -> Vec<Solution> {
-    let mut result = vec![];
+/// The intuitive imperative solver using nested loops.
+pub struct ImperativeSolver;
 
-    for &s in digits { if !is_in(s, &[0]) {
-    for &e in digits { if !is_in(e, &[s]) {
-    for &n in digits { if !is_in(n, &[s,e]) {
-    for &d in digits { if !is_in(d, &[s,e,n]) {
-      let send = to_number(&[s,e,n,d]);
-    for &m in digits { if !is_in(m, &[0,s,e,n,d]) {
-    for &o in digits { if !is_in(o, &[s,e,n,d,m]) {
-    for &r in digits { if !is_in(r, &[s,e,n,d,m,o]) {
-      let more = to_number(&[m,o,r,e]);
-    for &y in digits { if !is_in(y, &[s,e,n,d,m,o,r]) {
-      let money = to_number(&[m,o,n,e,y]);
-      if send + more == money {
-          // Found one answer.
-          //
-          // A drawback of the imperative implementation is that we
-          // have to put the answer somewhere in external mutable
-          // state, because we are deep in a call stack and cannot
-          // just yield one value and then resume later.
-          result.push((send, more, money));
-      }
-    }}}}}}}}}}}}}}}}
+impl AlphameticSolver for ImperativeSolver {
+    fn solve(&self, digits: &[Digit]) -> Vec<Solution> {
+        let mut result = vec![];
 
-    result
+        for &s in digits {
+            if s.0 != 0 {
+                let s_set = DigitSet::empty().insert(s);
+                for &e in digits {
+                    if !s_set.contains(e) {
+                        let e_set = s_set.insert(e);
+                        for &n in digits {
+                            if !e_set.contains(n) {
+                                let n_set = e_set.insert(n);
+                                for &d in digits {
+                                    if !n_set.contains(d) {
+                                        let d_set = n_set.insert(d);
+                                        let send = to_money_value(&[s, e, n, d]);
+                                        for &m in digits {
+                                            if m.0 != 0 && !d_set.contains(m) {
+                                                let m_set = d_set.insert(m);
+                                                for &o in digits {
+                                                    if !m_set.contains(o) {
+                                                        let o_set = m_set.insert(o);
+                                                        for &r in digits {
+                                                            if !o_set.contains(r) {
+                                                                let r_set = o_set.insert(r);
+                                                                let more =
+                                                                    to_money_value(&[m, o, r, e]);
+                                                                for &y in digits {
+                                                                    if !r_set.contains(y) {
+                                                                        let money =
+                                                                            to_money_value(&[
+                                                                                m, o, n, e, y,
+                                                                            ]);
+                                                                        if send.0 + more.0
+                                                                            == money.0
+                                                                        {
+                                                                            result.push(Solution {
+                                                                                send,
+                                                                                more,
+                                                                                money,
+                                                                            });
+                                                                        }
+                                                                    }
+                                                                }
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        result
+    }
+
+    fn name(&self) -> &'static str {
+        "Imperative"
+    }
+}
+
+/// Backward compatibility.
+pub fn solutions(digits: &[Digit]) -> Vec<Solution> {
+    ImperativeSolver.solve(digits)
 }

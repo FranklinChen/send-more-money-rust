@@ -1,60 +1,107 @@
-//! Monadic implementation.
+//! Monadic solver: `Iterator` as a list monad.
+//!
+//! Each letter binding is a `flat_map` over the digit alphabet filtered
+//! by the already-bound letters; the final `when` / `ret` pair plays the
+//! role of Haskell's `guard` + `return`. The resulting shape is a direct
+//! translation of the list-comprehension style, at the cost of deep
+//! closure nesting and a slow `[x, y, ...].contains(&z)` membership test
+//! (the contrast with the bitmask version lives in [`imperative`]).
+//!
+//! [`imperative`]: crate::imperative
 
-use types::Solution;
-use utils::{to_number, is_in};
+use crate::iter_monad::{ret, when};
+use crate::types::{AlphameticSolver, Digit, Solution};
+use crate::utils::to_money_value;
 
-// Use the `Iterator` monad.
-use iter_monad::{ret, when};
+/// Monadic solver using the `Iterator` monad.
+pub struct MonadicSolver;
 
-/// Compute all solutions to `SEND+MORE=MONEY`, monadically.
-///
-/// Use `Iterator` as monad instead of using `for` loops,
-/// and replace `if` with the function `when`.
-///
-/// Note that we really compute an `Iterator`, and could return that,
-/// but for simplicity, we collect into a `Vec` for consistency with
-/// the imperative API.
-///
-/// `flat_map` corresponds to Haskell's [`>>=`](https://hackage.haskell.org/package/base-4.8.1.0/docs/Control-Monad.html#v:-62--62--61-) operator as `flat_map`.
-///
-/// # Examples:
-///
-/// ```
-/// # use send_more_money::constants::DIGITS;
-/// # use send_more_money::monadic::solutions;
-/// assert_eq!(solutions(&DIGITS), vec![(9567, 1085, 10652)]);
-/// ```
-pub fn solutions(digits: &[usize]) -> Vec<Solution> {
-    let iter = digits.iter().cloned()
-        .filter(move |&z| !is_in(z, &[0])).flat_map(move |s|
-    digits.iter().cloned()
-        .filter(move |&z| !is_in(z, &[s])).flat_map(move |e|
-    digits.iter().cloned()
-        .filter(move |&z| !is_in(z, &[s,e])).flat_map(move |n|
-    digits.iter().cloned()
-        .filter(move |&z| !is_in(z, &[s,e,n])).flat_map(move |d| {
+impl AlphameticSolver for MonadicSolver {
+    fn solve(&self, digits: &[Digit]) -> Vec<Solution> {
+        let iter = digits
+            .iter()
+            .copied()
+            .filter(move |&z| ![Digit(0)].contains(&z))
+            .flat_map(move |s| {
+                digits
+                    .iter()
+                    .copied()
+                    .filter(move |&z| ![s].contains(&z))
+                    .flat_map(move |e| {
+                        digits
+                            .iter()
+                            .copied()
+                            .filter(move |&z| ![s, e].contains(&z))
+                            .flat_map(move |n| {
+                                digits
+                                    .iter()
+                                    .copied()
+                                    .filter(move |&z| ![s, e, n].contains(&z))
+                                    .flat_map(move |d| {
+                                        let send = to_money_value(&[s, e, n, d]);
 
-    let send = to_number(&[s,e,n,d]);
+                                        digits
+                                            .iter()
+                                            .copied()
+                                            .filter(move |&z| ![Digit(0), s, e, n, d].contains(&z))
+                                            .flat_map(move |m| {
+                                                digits
+                                                    .iter()
+                                                    .copied()
+                                                    .filter(move |&z| ![s, e, n, d, m].contains(&z))
+                                                    .flat_map(move |o| {
+                                                        digits
+                                                            .iter()
+                                                            .copied()
+                                                            .filter(move |&z| {
+                                                                ![s, e, n, d, m, o].contains(&z)
+                                                            })
+                                                            .flat_map(move |r| {
+                                                                let more =
+                                                                    to_money_value(&[m, o, r, e]);
 
-    digits.iter().cloned()
-        .filter(move |&z| !is_in(z, &[0,s,e,n,d])).flat_map(move |m|
-    digits.iter().cloned()
-        .filter(move |&z| !is_in(z, &[s,e,n,d,m])).flat_map(move |o|
-    digits.iter().cloned()
-        .filter(move |&z| !is_in(z, &[s,e,n,d,m,o])).flat_map(move |r| {
+                                                                digits
+                                                                    .iter()
+                                                                    .copied()
+                                                                    .filter(move |&z| {
+                                                                        ![s, e, n, d, m, o, r]
+                                                                            .contains(&z)
+                                                                    })
+                                                                    .flat_map(move |y| {
+                                                                        let money =
+                                                                            to_money_value(&[
+                                                                                m, o, n, e, y,
+                                                                            ]);
 
-    let more = to_number(&[m,o,r,e]);
+                                                                        when(
+                                                                            send.0 + more.0
+                                                                                == money.0,
+                                                                            || {
+                                                                                ret(Solution {
+                                                                                    send,
+                                                                                    more,
+                                                                                    money,
+                                                                                })
+                                                                            },
+                                                                        )
+                                                                    })
+                                                            })
+                                                    })
+                                            })
+                                    })
+                            })
+                    })
+            });
 
-    digits.iter().cloned()
-        .filter(move |&z| !is_in(z, &[s,e,n,d,m,o,r])).flat_map(move |y| {
+        iter.collect()
+    }
 
-    let money = to_number(&[m,o,n,e,y]);
+    fn name(&self) -> &'static str {
+        "Monadic"
+    }
+}
 
-    when(send + more == money, ||
-
-    ret((send, more, money))
-
-    )})})))}))));
-
-    iter.collect()
+/// Backward compatibility.
+pub fn solutions(digits: &[Digit]) -> Vec<Solution> {
+    MonadicSolver.solve(digits)
 }

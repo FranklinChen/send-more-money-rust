@@ -1,10 +1,34 @@
 [package]
-
 name = "send-more-money"
 version = "0.1.0"
-authors = ["Franklin Chen <franklinchen@franklinchen.com>"]
-description = "Solve SEND + MORE = MONEY"
+description = "Solve SEND + MORE = MONEY using various paradigms in Rust"
 homepage = "https://github.com/FranklinChen/send-more-money-rust"
 repository = "https://github.com/FranklinChen/send-more-money-rust"
 readme = "README.md"
 license = "MIT"
+edition = "2024"
+rust-version = "1.85"
+categories = ["algorithms", "science"]
+keywords = ["alphametic", "puzzle", "monad", "iterator", "parallel"]
+
+[features]
+# Enable the `fp_library` solver scaffold. Off by default so the
+# `fp-library` crate isn't compiled until someone starts implementing it.
+fp_library = ["dep:fp-library"]
+
+[dependencies]
+rayon = "1.12"
+anyhow = "1.0"
+thiserror = "2.0"
+z3 = "0.20"
+genawaiter = "0.99"
+fp-library = { version = "0.17", optional = true }
+
+[dev-dependencies]
+divan = "0.1"
+rstest = "0.26"
+proptest = "1.11"
+
+[[bench]]
+name = "bench"
+harness = false

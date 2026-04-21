@@ -1,71 +1,62 @@
-# Solve `SEND+MORE=MONEY` puzzle monadically in Rust
+# Solve `SEND+MORE=MONEY` puzzle in Rust
 
-[![Build Status](https://travis-ci.org/FranklinChen/send-more-money-rust.png)](https://travis-ci.org/FranklinChen/send-more-money-rust)
+![CI](https://github.com/FranklinChen/send-more-money-rust/actions/workflows/rust.yml/badge.svg)
 
-Rust code corresponding to the Haskell, Perl, Python code in mjd's [blog post](http://blog.plover.com/prog/monad-search-2.html).
+A comprehensive exploration of different programming paradigms in Rust, using the classic "SEND + MORE = MONEY" alphametic puzzle as a benchmark. Inspired by mjd's [blog post](http://blog.plover.com/prog/monad-search-2.html).
 
-## Comparing different approaches
+## Project Overview
 
-### Natural imperative approach
+This project implements the solution in ten distinct ways, from textbook-naive nested loops, through monadic / generator / SMT / parallel variants, up to an analytic derivation that performs no runtime search at all.
 
-The imperative approach uses no fancy continuations or monads, but
-instead relies on
+### Key Modernizations
+- **Rust 2024 Edition:** Leveraging the latest stable language features.
+- **Type Safety (Anti-Primitive Obsession):** Replaced raw primitives with `Digit`, `MoneyValue`, and `DigitSet` newtypes to ensure domain correctness at compile time.
+- **Unified Interface:** All solvers implement the `AlphameticSolver` trait for consistent usage, testing, and benchmarking.
+- **Generator-based Lazy Iteration:** Using `genawaiter` to provide a modern, efficient, and readable alternative to manual monadic chaining.
+- **Higher-Kinded Abstraction (Scaffold):** A `FpLibrarySolver` module is wired in using [`fp-library`](https://crates.io/crates/fp-library)'s Brand-pattern HKT encoding — the actual monadic body is left as a learning exercise.
+- **Performance Optimization:**
+    - **Bitmasks:** O(1) set operations using a `u16` bitmask for digit tracking.
+    - **Parallelism:** Multi-core solving using `rayon`.
+    - **Analytic Derivation:** Constraint-derived closed-form solver with zero runtime search.
+- **Modern Infrastructure:** Statistical analysis with `divan`, property-based testing with `proptest`, and automated CI via GitHub Actions.
 
-- deeply nested `for` loops
-- imperative `if` guards without `else`
-- a single mutable result vector to append to in the innermost loop
+## The Solvers
 
-This is a very natural approach for this particular problem and with
-its hardcoded words. If the words were read in at runtime, the whole
-approach falls apart because the number of `for` loops and `if` guards
-would vary depending on the input.
+Reading `src/lib.rs` top-to-bottom traces a progression from textbook brute force to zero-runtime-search:
 
-### Explicit monadic approach
+| Solver | Strategy | Lesson |
+| :--- | :--- | :--- |
+| **Naive** | Nested loops + `slice.contains` | Baseline: the literal translation of the blog post. |
+| **Imperative** | Same shape, `DigitSet` bitmask | Isolates the cost of `O(n)` vs. `O(1)` membership. |
+| **Monadic** | `Iterator::flat_map` as list monad | Cost of closure nesting + functional style. |
+| **Monadic Syntax** | `mdo!` macro over the same monad | Syntax sugar only — zero-cost ergonomic wrapper. |
+| **Generator** | `genawaiter` coroutines | Imperative ergonomics, lazy semantics. |
+| **Parallel** | `rayon` over outer letters | What thread-level parallelism buys. |
+| **Z3 Solver** | SMT / constraint solving | Describe, don't search. |
+| **Optimal** | Column-wise backtracking + carries | Fastest solver that actually *searches*. |
+| **Analytic** | Pencil-and-paper derivation, hardcoded | The lower bound: no runtime search at all. |
+| **FpLibrary** *(scaffold)* | HKT via Brand pattern (`fp-library`) | Abstract over the monad itself — deliberately left as a TODO. |
 
-We implement a monad instance for `Iterator`.
+## Performance Comparison
 
-Advantages over imperative approach:
+See [PERFORMANCE.md](./PERFORMANCE.md) for the full table and what each gap teaches. Rerun `cargo bench` for fresh numbers on your hardware.
 
-- no need for `for` or `if` control structures
-- we can return an `Iterator` to **incrementally ask for one solution at
-  a time**, rather than return a whole `Vec` at once
+## Getting Started
 
-Disadvantages:
+### Prerequisites
+- **Rust Stable:** (Edition 2024 requires Rust 1.85+)
+- **Z3:** Required for the Z3 solver implementation (`brew install z3` on macOS).
 
-- the code is unpleasant to type and look at
-- there is risk of stack overflow, because Rust is not designed
-  for this style of programming
-- compilation of all the nested closures is very slow because of Rust's
-monomorphism
-
-### Macro-based monadic syntax
-
-This is identical to the explicit monadic approach, except that we use
-Rust's macro system to provide a monadic syntax looking like what
-Haskell, Scala, and F# have built-in.
-
-We take ideas from the macro library [`mdo`](https://github.com/TeXitoi/rust-mdo). It's
-worth looking at the
-[source code](https://github.com/TeXitoi/rust-mdo/blob/master/src/lib.rs)
-to see what the `mdo!` macro does. (The reason we are not using the
-library as it is, is that it creates overhead that results in stack overflow.)
-
-Advantages:
-
-- much cleaner to type and read
-
-Disadvantages:
-
-- potentially confusing to those who don't understand what the macros do
-
-## Performance
-
-The imperative solution is obviously a bit faster than the monadic
-one, about 37% faster.
-
+### Build & Test
+```bash
+cargo build
+cargo test
 ```
-$ cargo bench
-test bench_imperative_solutions     ... bench:  54,804,559 ns/iter (+/- 2,309,645)
-test bench_monadic_solutions        ... bench:  74,392,854 ns/iter (+/- 3,183,683)
-test bench_monadic_syntax_solutions ... bench:  75,067,433 ns/iter (+/- 4,109,869)
+
+### Run Benchmarks
+```bash
+cargo bench
 ```
+
+## License
+MIT

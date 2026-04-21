@@ -19,11 +19,8 @@ pub fn mzero<T>() -> option::IntoIter<T> {
 /// Corresponds to Haskell [`guard`](https://hackage.haskell.org/package/base-4.8.1.0/docs/Control-Monad.html#v:guard)
 #[inline]
 pub fn when<F, T>(b: bool, f: F) -> option::IntoIter<T>
-    where F: FnOnce() -> option::IntoIter<T>
+where
+    F: FnOnce() -> option::IntoIter<T>,
 {
-    if !b {
-        mzero()
-    } else {
-        f()
-    }
+    if b { f() } else { mzero() }
 }

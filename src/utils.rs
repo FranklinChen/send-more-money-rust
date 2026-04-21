@@ -1,35 +1,51 @@
 //! Utilities for the project.
 
-/// Convert iterator of base 10 digits into a number.
+use crate::types::{Digit, MoneyValue};
+
+/// Convert iterator of base 10 digits into a money value.
 #[inline]
-pub fn iter_to_number<'a, Iter>(iter: Iter) -> usize
-    where Iter: Iterator<Item = &'a usize>
+pub fn iter_to_money_value<'a, Iter>(iter: Iter) -> MoneyValue
+where
+    Iter: Iterator<Item = &'a Digit>,
 {
-    iter.fold(0, |n, d| 10*n + d)
+    MoneyValue(iter.fold(0, |n, d| 10 * n + (d.0 as usize)))
 }
 
-/// Convert slice of base 10 digits into a number.
+/// Convert slice of base 10 digits into a money value.
 ///
 /// # Examples:
 ///
 /// ```
-/// # use send_more_money::utils::to_number;
-/// assert_eq!(to_number(&[1, 2, 3]), 123);
+/// # use send_more_money::utils::to_money_value;
+/// # use send_more_money::types::Digit;
+/// assert_eq!(to_money_value(&[Digit(1), Digit(2), Digit(3)]).0, 123);
 /// ```
 #[inline]
-pub fn to_number(digits: &[usize]) -> usize {
-    iter_to_number(digits.iter())
+pub fn to_money_value(digits: &[Digit]) -> MoneyValue {
+    iter_to_money_value(digits.iter())
 }
 
-/// Return whether x is in the slice.
-///
-/// # Examples:
-///
-/// ```
-/// # use send_more_money::utils::is_in;
-/// assert!(is_in(5usize, &[2, 4, 5, 7]));
-/// ```
-#[inline]
-pub fn is_in<T: PartialEq>(x: T, slice: &[T]) -> bool {
-    slice.iter().any(|a| *a == x)
+/// A bitmask representing a set of digits (0-9).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct DigitSet(pub u16);
+
+impl DigitSet {
+    /// Create an empty set.
+    #[inline]
+    pub fn empty() -> Self {
+        Self(0)
+    }
+
+    /// Check if a digit is in the set.
+    #[inline]
+    pub fn contains(&self, digit: Digit) -> bool {
+        (self.0 & (1 << digit.0)) != 0
+    }
+
+    /// Add a digit to the set.
+    #[inline]
+    pub fn insert(&self, digit: Digit) -> Self {
+        Self(self.0 | (1 << digit.0))
+    }
 }
+
