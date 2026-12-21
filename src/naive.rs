@@ -1,28 +1,36 @@
-//! Textbook-naive imperative solver.
+//! Baseline solver: nested loops that test membership with `slice.contains`.
 //!
-//! This is the faithful translation of the puzzle-as-nested-loops baseline
-//! that matches mjd's original blog post: membership is checked with
-//! `slice.contains`, not a bitmask. It exists so the comparison table shows
-//! the **cost of the data-structure choice** (`O(n)` linear scan vs. the
-//! `O(1)` [`DigitSet`] bitmask used by [`ImperativeSolver`]) in isolation,
-//! separate from the cost of the **paradigm** (imperative vs. monadic).
+//! This is the brute-force search written as plainly as possible. It is the
+//! control for two comparisons, each of which changes one thing:
 //!
-//! Expect this to be the slowest non-monadic solver.
+//! - [`ImperativeSolver`] swaps the array scan for a [`DigitSet`] bitmask.
+//! - [`MonadicSolver`] keeps the array scan but swaps the loops for `flat_map`.
 //!
+//! The arrays scanned here hold at most seven one-byte digits and their lengths
+//! are known at compile time, so do not assume the scan is slow: see
+//! `PERFORMANCE.md` for what it measures.
+//!
+//! [`DigitSet`]: crate::utils::DigitSet
 //! [`ImperativeSolver`]: crate::imperative::ImperativeSolver
+//! [`MonadicSolver`]: crate::monadic::MonadicSolver
 
-use crate::types::{AlphameticSolver, Digit, Solution};
+use std::convert::Infallible;
+
+use crate::types::{AlphameticSolver, Digit, DistinctDigits, Solution};
 use crate::utils::to_money_value;
 
-/// The textbook-naive solver: nested loops + `slice.contains` for membership.
+/// Brute-force solver using nested loops and `slice.contains`.
 pub struct NaiveSolver;
 
 impl AlphameticSolver for NaiveSolver {
-    fn solve(&self, digits: &[Digit]) -> Vec<Solution> {
+    type Error = Infallible;
+
+    fn solve(&self, digits: DistinctDigits<'_>) -> Result<Vec<Solution>, Infallible> {
+        let digits = digits.as_slice();
         let mut result = vec![];
 
         for &s in digits {
-            if [Digit(0)].contains(&s) {
+            if [Digit::Zero].contains(&s) {
                 continue;
             }
             for &e in digits {
@@ -39,7 +47,7 @@ impl AlphameticSolver for NaiveSolver {
                         }
                         let send = to_money_value(&[s, e, n, d]);
                         for &m in digits {
-                            if [Digit(0), s, e, n, d].contains(&m) {
+                            if [Digit::Zero, s, e, n, d].contains(&m) {
                                 continue;
                             }
                             for &o in digits {
@@ -56,7 +64,7 @@ impl AlphameticSolver for NaiveSolver {
                                             continue;
                                         }
                                         let money = to_money_value(&[m, o, n, e, y]);
-                                        if send.0 + more.0 == money.0 {
+                                        if send + more == money {
                                             result.push(Solution { send, more, money });
                                         }
                                     }
@@ -68,7 +76,7 @@ impl AlphameticSolver for NaiveSolver {
             }
         }
 
-        result
+        Ok(result)
     }
 
     fn name(&self) -> &'static str {

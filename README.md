@@ -1,62 +1,67 @@
-# Solve `SEND+MORE=MONEY` puzzle in Rust
+# Solve `SEND + MORE = MONEY` in Rust, many ways
 
-![CI](https://github.com/FranklinChen/send-more-money-rust/actions/workflows/rust.yml/badge.svg)
+[![CI](https://github.com/FranklinChen/send-more-money-rust/actions/workflows/rust.yml/badge.svg)](https://github.com/FranklinChen/send-more-money-rust/actions/workflows/rust.yml)
 
-A comprehensive exploration of different programming paradigms in Rust, using the classic "SEND + MORE = MONEY" alphametic puzzle as a benchmark. Inspired by mjd's [blog post](http://blog.plover.com/prog/monad-search-2.html).
+```text
+    S E N D
++   M O R E
+-----------
+  M O N E Y
+```
 
-## Project Overview
+Give each letter a different digit so that the sum is correct, with no leading zeros. There is exactly one answer: `9567 + 1085 = 10652`.
 
-This project implements the solution in ten distinct ways, from textbook-naive nested loops, through monadic / generator / SMT / parallel variants, up to an analytic derivation that performs no runtime search at all.
+This project solves the puzzle in nine programming styles, from nested loops to a constraint solver, to compare how they read and what they cost. A tenth is left as an exercise. It was inspired by Mark Dominus's blog post [The list monad in Perl and Python](https://blog.plover.com/prog/monad-search-2.html).
 
-### Key Modernizations
-- **Rust 2024 Edition:** Leveraging the latest stable language features.
-- **Type Safety (Anti-Primitive Obsession):** Replaced raw primitives with `Digit`, `MoneyValue`, and `DigitSet` newtypes to ensure domain correctness at compile time.
-- **Unified Interface:** All solvers implement the `AlphameticSolver` trait for consistent usage, testing, and benchmarking.
-- **Generator-based Lazy Iteration:** Using `genawaiter` to provide a modern, efficient, and readable alternative to manual monadic chaining.
-- **Higher-Kinded Abstraction (Scaffold):** A `FpLibrarySolver` module is wired in using [`fp-library`](https://crates.io/crates/fp-library)'s Brand-pattern HKT encoding — the actual monadic body is left as a learning exercise.
-- **Performance Optimization:**
-    - **Bitmasks:** O(1) set operations using a `u16` bitmask for digit tracking.
-    - **Parallelism:** Multi-core solving using `rayon`.
-    - **Analytic Derivation:** Constraint-derived closed-form solver with zero runtime search.
-- **Modern Infrastructure:** Statistical analysis with `divan`, property-based testing with `proptest`, and automated CI via GitHub Actions.
+## The solvers
 
-## The Solvers
+This is the order to read them in. Each one is a module in `src/` whose documentation explains what it demonstrates.
 
-Reading `src/lib.rs` top-to-bottom traces a progression from textbook brute force to zero-runtime-search:
-
-| Solver | Strategy | Lesson |
+| Solver | How it works | What it shows |
 | :--- | :--- | :--- |
-| **Naive** | Nested loops + `slice.contains` | Baseline: the literal translation of the blog post. |
-| **Imperative** | Same shape, `DigitSet` bitmask | Isolates the cost of `O(n)` vs. `O(1)` membership. |
-| **Monadic** | `Iterator::flat_map` as list monad | Cost of closure nesting + functional style. |
-| **Monadic Syntax** | `mdo!` macro over the same monad | Syntax sugar only — zero-cost ergonomic wrapper. |
-| **Generator** | `genawaiter` coroutines | Imperative ergonomics, lazy semantics. |
-| **Parallel** | `rayon` over outer letters | What thread-level parallelism buys. |
-| **Z3 Solver** | SMT / constraint solving | Describe, don't search. |
-| **Optimal** | Column-wise backtracking + carries | Fastest solver that actually *searches*. |
-| **Analytic** | Pencil-and-paper derivation, hardcoded | The lower bound: no runtime search at all. |
-| **FpLibrary** *(scaffold)* | HKT via Brand pattern (`fp-library`) | Abstract over the monad itself — deliberately left as a TODO. |
+| [Naive](src/naive.rs) | Nested loops, membership by array scan | The baseline |
+| [Imperative](src/imperative.rs) | The same loops with a bitmask set | The effect of the data structure alone |
+| [Monadic](src/monadic.rs) | `Iterator::flat_map` as the list monad | The effect of the paradigm alone; the closest match to the blog post |
+| [Monadic Syntax](src/monadic_syntax.rs) | The same, written with an `mdo!` macro | Haskell-style `do`-notation at no runtime cost |
+| [Generator](src/generator.rs) | `genawaiter` coroutines | Code that looks like loops but yields lazily |
+| [Parallel](src/parallel.rs) | `rayon` over the two outer letters | What more cores buy |
+| [Z3](src/z3_solver.rs) | Constraints given to an SMT solver | Describing the problem instead of searching |
+| [Optimal](src/optimal.rs) | Column-by-column backtracking with carries | What pruning buys |
+| [Analytic](src/analytic.rs) | Solved by hand, answer returned directly | The lower bound: no search |
+| [FpLibrary](src/fp_library.rs) | *Not implemented* | An exercise: abstract over the monad itself with [`fp-library`](https://crates.io/crates/fp-library) |
 
-## Performance Comparison
+Pruning beats everything else by a wide margin: Optimal is tens of thousands of times faster than the baseline, while using every core gains about 8x. See [PERFORMANCE.md](PERFORMANCE.md) for the measurements.
 
-See [PERFORMANCE.md](./PERFORMANCE.md) for the full table and what each gap teaches. Rerun `cargo bench` for fresh numbers on your hardware.
+## Usage
 
-## Getting Started
+You need stable Rust and the [Z3](https://github.com/Z3Prover/z3) library, version 4.13.3 or later. Install Z3 with `brew install z3` on macOS or `apt install libz3-dev` on Ubuntu 26.04.
 
-### Prerequisites
-- **Rust Stable:** (Edition 2024 requires Rust 1.85+)
-- **Z3:** Required for the Z3 solver implementation (`brew install z3` on macOS).
-
-### Build & Test
 ```bash
-cargo build
-cargo test
+cargo test                # run all tests
+cargo bench               # time every solver
+cargo doc --open          # read the module documentation
 ```
 
-### Run Benchmarks
-```bash
-cargo bench
+All solvers share one trait:
+
+```rust
+use send_more_money::optimal::OptimalSolver;
+use send_more_money::types::{AlphameticSolver, DistinctDigits};
+
+let Ok(solutions) = OptimalSolver.solve(DistinctDigits::ALL);
+for solution in solutions {
+    println!("{} + {} = {}", solution.send, solution.more, solution.money);
+}
 ```
+
+There is no error case to handle because `OptimalSolver` cannot fail, and its error type says so. Only `Z3Solver` can fail: Z3 may give up without an answer.
+
+If the build cannot find Z3, set `Z3_SYS_Z3_HEADER` to the path of `z3.h` and `Z3_LIBRARY_PATH_OVERRIDE` to the directory containing the library.
+
+## Contributing
+
+[AGENTS.md](AGENTS.md) describes the architecture and conventions, for people and coding agents alike.
 
 ## License
+
 MIT

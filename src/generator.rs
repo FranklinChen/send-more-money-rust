@@ -1,26 +1,36 @@
-//! Generator-based solver via `genawaiter` coroutines.
+//! Generator-based solver using `genawaiter` coroutines.
 //!
-//! Syntactically imperative — nested `for` loops with `continue` — but
-//! semantically a lazy iterator: each `yield_!` suspends the coroutine
-//! and hands control back to the consumer. This is the closest
-//! stable-Rust analogue to Python's `yield` or Haskell's lazy lists, and
-//! it's the cleanest way to get the **ergonomics of imperative code**
-//! with the **laziness of monadic iteration**.
+//! It reads like [`ImperativeSolver`], but `yield_!` suspends the coroutine and
+//! hands each solution to the consumer as it is found. That combines the look
+//! of nested loops with the laziness of an iterator, much like Python's
+//! `yield`. Stable Rust has no built-in generators, so `genawaiter` builds them
+//! from `async` blocks.
+//!
+//! The search is the same bitmask search as [`ImperativeSolver`], so comparing
+//! the two isolates the cost of the coroutine. Note that `solve` collects every
+//! solution, so the trait's callers do not benefit from the laziness.
+//!
+//! [`ImperativeSolver`]: crate::imperative::ImperativeSolver
 
-use crate::types::{AlphameticSolver, Digit, Solution};
+use std::convert::Infallible;
+
+use crate::types::{AlphameticSolver, Digit, DistinctDigits, Solution};
 use crate::utils::{DigitSet, to_money_value};
 use genawaiter::rc::r#gen;
 use genawaiter::yield_;
 
-/// Solver using stackless generators for lazy iteration.
+/// Solver using a stackless coroutine that yields solutions lazily.
 pub struct GeneratorSolver;
 
 impl AlphameticSolver for GeneratorSolver {
-    fn solve(&self, digits: &[Digit]) -> Vec<Solution> {
-        let digits = digits.to_vec();
+    type Error = Infallible;
+
+    fn solve(&self, digits: DistinctDigits<'_>) -> Result<Vec<Solution>, Infallible> {
+        // The coroutine owns its digits.
+        let digits = digits.as_slice().to_vec();
         let generator = r#gen!({
             for &s in &digits {
-                if s.0 == 0 {
+                if s == Digit::Zero {
                     continue;
                 }
                 let s_set = DigitSet::empty().insert(s);
@@ -42,7 +52,7 @@ impl AlphameticSolver for GeneratorSolver {
                             let send = to_money_value(&[s, e, n, d]);
 
                             for &m in &digits {
-                                if m.0 == 0 || d_set.contains(m) {
+                                if m == Digit::Zero || d_set.contains(m) {
                                     continue;
                                 }
                                 let m_set = d_set.insert(m);
@@ -64,7 +74,7 @@ impl AlphameticSolver for GeneratorSolver {
                                             }
                                             let money = to_money_value(&[m, o, n, e, y]);
 
-                                            if send.0 + more.0 == money.0 {
+                                            if send + more == money {
                                                 yield_!(Solution { send, more, money });
                                             }
                                         }
@@ -77,15 +87,10 @@ impl AlphameticSolver for GeneratorSolver {
             }
         });
 
-        generator.into_iter().collect()
+        Ok(generator.into_iter().collect())
     }
 
     fn name(&self) -> &'static str {
         "Generator"
     }
-}
-
-/// Backward compatibility.
-pub fn solutions(digits: &[Digit]) -> Vec<Solution> {
-    GeneratorSolver.solve(digits)
 }

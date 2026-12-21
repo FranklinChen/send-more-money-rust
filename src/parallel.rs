@@ -1,12 +1,16 @@
-//! Parallel solver: `rayon` over the outermost two letters.
+//! Parallel solver: `rayon` over the two outermost letters.
 //!
-//! The speedup comes from parallelizing the `S` and `E` choices only —
-//! the inner loops run sequentially per worker and collect into thread-local
-//! `Vec`s that `rayon` stitches together. Going deeper with `par_iter`
-//! hurt throughput in benchmarks because each inner iteration is cheap
-//! relative to task-dispatch overhead.
+//! Each choice of `S` and `E` becomes an independent task, 81 in all when every
+//! digit is available. A task runs the rest of the [`ImperativeSolver`] search
+//! sequentially and returns its own `Vec`, so the workers share no mutable
+//! state. Splitting on two letters gives `rayon` enough tasks to balance across
+//! cores while keeping each one large relative to the cost of dispatching it.
+//!
+//! [`ImperativeSolver`]: crate::imperative::ImperativeSolver
 
-use crate::types::{AlphameticSolver, Digit, Solution};
+use std::convert::Infallible;
+
+use crate::types::{AlphameticSolver, Digit, DistinctDigits, Solution};
 use crate::utils::{DigitSet, to_money_value};
 use rayon::prelude::*;
 
@@ -14,10 +18,13 @@ use rayon::prelude::*;
 pub struct ParallelSolver;
 
 impl AlphameticSolver for ParallelSolver {
-    fn solve(&self, digits: &[Digit]) -> Vec<Solution> {
-        digits
+    type Error = Infallible;
+
+    fn solve(&self, digits: DistinctDigits<'_>) -> Result<Vec<Solution>, Infallible> {
+        let digits = digits.as_slice();
+        Ok(digits
             .par_iter()
-            .filter(|&&s| s.0 != 0)
+            .filter(|&&s| s != Digit::Zero)
             .flat_map(|&s| {
                 let s_set = DigitSet::empty().insert(s);
                 digits
@@ -34,7 +41,7 @@ impl AlphameticSolver for ParallelSolver {
                                         let d_set = n_set.insert(d);
                                         let send = to_money_value(&[s, e, n, d]);
                                         for &m in digits {
-                                            if m.0 != 0 && !d_set.contains(m) {
+                                            if m != Digit::Zero && !d_set.contains(m) {
                                                 let m_set = d_set.insert(m);
                                                 for &o in digits {
                                                     if !m_set.contains(o) {
@@ -50,9 +57,7 @@ impl AlphameticSolver for ParallelSolver {
                                                                             to_money_value(&[
                                                                                 m, o, n, e, y,
                                                                             ]);
-                                                                        if send.0 + more.0
-                                                                            == money.0
-                                                                        {
+                                                                        if send + more == money {
                                                                             local_results.push(
                                                                                 Solution {
                                                                                     send,
@@ -76,15 +81,10 @@ impl AlphameticSolver for ParallelSolver {
                         local_results
                     })
             })
-            .collect()
+            .collect())
     }
 
     fn name(&self) -> &'static str {
         "Parallel"
     }
-}
-
-/// Backward compatibility.
-pub fn solutions(digits: &[Digit]) -> Vec<Solution> {
-    ParallelSolver.solve(digits)
 }

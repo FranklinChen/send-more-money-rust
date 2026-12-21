@@ -1,69 +1,57 @@
-//! Solver expressed via the [`fp-library`] typeclass hierarchy
-//! (upstream repo: [`nothingnesses/rust-fp-library`]).
+//! Scaffold for a solver built on the [`fp-library`] typeclass hierarchy.
 //!
-//! **Pedagogical purpose.** The existing [`MonadicSolver`] uses
-//! `Iterator::flat_map` directly, and [`MonadicSyntaxSolver`] wraps
-//! that in a custom `mdo!` macro — but both bake in the concrete
-//! `Iterator` monad. `rust-fp-library` demonstrates how to abstract
-//! over the monad *itself* in Rust, using the **Brand pattern**
-//! (type-level defunctionalization) to fake higher-kinded types on
-//! stable.
+//! **Unimplemented on purpose:** the body is left as an exercise. `solve`
+//! returns [`Unimplemented`], and this solver is not in the tests or benchmarks.
 //!
-//! Once the body below is filled in with `Monad::bind` / `Foldable`
-//! calls on `VecBrand`, the same structure could in principle be
-//! retargeted at `OptionBrand`, `ResultErrAppliedBrand`, etc., by
-//! changing a single type parameter.
+//! ## What it is meant to show
+//!
+//! [`MonadicSolver`] and [`MonadicSyntaxSolver`] are both tied to one concrete
+//! monad, `Iterator`. `fp-library` abstracts over the monad *itself*, using the
+//! Brand pattern (type-level defunctionalization) to imitate higher-kinded
+//! types on stable Rust.
+//!
+//! ## The exercise
+//!
+//! Choose how to model the search:
+//!
+//! - Nested `Monad::bind` calls on `VecBrand`. This mirrors `monadic.rs` and is
+//!   the more faithful translation of the Haskell idiom.
+//! - A `Foldable::fold` that threads the remaining digits through as state,
+//!   which avoids the nesting.
+//!
+//! When it works, replace [`Unimplemented`] with `Infallible`. Then follow "Adding a solver" in `AGENTS.md`, putting
+//! `#[cfg(feature = "fp_library")]` on each new test case and benchmark.
+//!
+//! The module sits behind the `fp_library` cargo feature so that default builds
+//! do not compile the `fp-library` crate. Enable it with
+//! `cargo build --features fp_library`.
 //!
 //! [`fp-library`]: https://crates.io/crates/fp-library
-//! [`nothingnesses/rust-fp-library`]: https://github.com/nothingnesses/rust-fp-library
 //! [`MonadicSolver`]: crate::monadic::MonadicSolver
 //! [`MonadicSyntaxSolver`]: crate::monadic_syntax::MonadicSyntaxSolver
-//!
-//! ---
-//!
-//! ## TODO (learning-mode slot, ~5–10 lines of real code)
-//!
-//! This file is deliberately left **unimplemented**. The interesting
-//! design choice is:
-//!
-//! > Should the permutation search be modelled as **nested `Monad::bind`**
-//! > calls on `VecBrand` (mirroring `monadic.rs` but routed through the
-//! > library's `Monad` trait), or as a single **`Foldable::fold`**
-//! > traversal that threads the remaining-digits state?
-//!
-//! The `bind`-style version is the more faithful translation of the
-//! Haskell list-comprehension idiom; the `fold`-style version avoids
-//! nesting and makes the "state thread" explicit.
-//!
-//! Once implemented, wire the solver into:
-//!
-//! - `src/lib.rs` — already declared below via `pub mod fp_library;`.
-//! - `tests/solutions.rs` — add an `#[case::fp_library(Box::new(FpLibrarySolver))]` row.
-//! - `benches/bench.rs` — add a `bench_fp_library` function.
-//! - `README.md` / `PERFORMANCE.md` — add a row with the measured median.
-//!
-//! Until then `solve()` returns `vec![]` so `cargo test` still passes;
-//! the solver is intentionally **not** yet wired into the integration
-//! test or benchmark harness.
-//!
-//! This module is gated behind the `fp_library` cargo feature so the
-//! `fp-library` crate isn't compiled into the default build. Enable it
-//! with `cargo build --features fp_library` (or `cargo test --features
-//! fp_library`) once you start filling in the TODO below.
 
-use crate::types::{AlphameticSolver, Digit, Solution};
+use crate::types::{AlphameticSolver, DistinctDigits, Solution};
+// Nothing uses the crate yet. Importing it anyway keeps the feature honest: the
+// scaffold stops building if the dependency does. Drop this once it is used.
+use ::fp_library as _;
+use thiserror::Error;
 
-/// Solver built on `fp-library`'s `Monad` / `Foldable` traits.
+/// The error [`FpLibrarySolver`] returns until someone completes the exercise.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Error)]
+#[error("the fp-library solver is an exercise that has not been implemented")]
+pub struct Unimplemented;
+
+/// Solver built on `fp-library`'s typeclass traits.
 ///
-/// **Unimplemented** — see the module-level TODO.
+/// **Unimplemented:** see the module documentation.
 pub struct FpLibrarySolver;
 
 impl AlphameticSolver for FpLibrarySolver {
-    fn solve(&self, _digits: &[Digit]) -> Vec<Solution> {
-        // TODO: implement using `fp_library` — pick `bind`-nesting
-        //       on `VecBrand` or a `Foldable::fold` traversal. Return
-        //       the matching `Solution`s.
-        vec![]
+    type Error = Unimplemented;
+
+    fn solve(&self, _digits: DistinctDigits<'_>) -> Result<Vec<Solution>, Unimplemented> {
+        // TODO: implement with `fp_library`, as described above.
+        Err(Unimplemented)
     }
 
     fn name(&self) -> &'static str {

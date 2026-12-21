@@ -1,25 +1,33 @@
-//! Imperative solver with the [`DigitSet`] bitmask optimization.
+//! Nested loops again, with a [`DigitSet`] bitmask for membership.
 //!
-//! Structurally identical to [`NaiveSolver`] — nested `for` loops over
-//! the digit alphabet — but membership tests are `O(1)` bitmask lookups
-//! instead of `O(n)` slice scans. Comparing the two in the bench table
-//! isolates the cost of the data-structure choice from the paradigm
-//! choice.
+//! The loops match [`NaiveSolver`]; only the membership test differs, a single
+//! bit test in place of an array scan. Comparing the two isolates the cost of
+//! the data structure from the cost of the paradigm.
 //!
+//! This is also the control for [`GeneratorSolver`] and [`ParallelSolver`],
+//! which run the same bitmask search under a different execution model.
+//!
+//! [`GeneratorSolver`]: crate::generator::GeneratorSolver
 //! [`NaiveSolver`]: crate::naive::NaiveSolver
+//! [`ParallelSolver`]: crate::parallel::ParallelSolver
 
-use crate::types::{AlphameticSolver, Digit, Solution};
+use std::convert::Infallible;
+
+use crate::types::{AlphameticSolver, Digit, DistinctDigits, Solution};
 use crate::utils::{DigitSet, to_money_value};
 
-/// The intuitive imperative solver using nested loops.
+/// Brute-force solver using nested loops and a [`DigitSet`].
 pub struct ImperativeSolver;
 
 impl AlphameticSolver for ImperativeSolver {
-    fn solve(&self, digits: &[Digit]) -> Vec<Solution> {
+    type Error = Infallible;
+
+    fn solve(&self, digits: DistinctDigits<'_>) -> Result<Vec<Solution>, Infallible> {
+        let digits = digits.as_slice();
         let mut result = vec![];
 
         for &s in digits {
-            if s.0 != 0 {
+            if s != Digit::Zero {
                 let s_set = DigitSet::empty().insert(s);
                 for &e in digits {
                     if !s_set.contains(e) {
@@ -32,7 +40,7 @@ impl AlphameticSolver for ImperativeSolver {
                                         let d_set = n_set.insert(d);
                                         let send = to_money_value(&[s, e, n, d]);
                                         for &m in digits {
-                                            if m.0 != 0 && !d_set.contains(m) {
+                                            if m != Digit::Zero && !d_set.contains(m) {
                                                 let m_set = d_set.insert(m);
                                                 for &o in digits {
                                                     if !m_set.contains(o) {
@@ -48,9 +56,7 @@ impl AlphameticSolver for ImperativeSolver {
                                                                             to_money_value(&[
                                                                                 m, o, n, e, y,
                                                                             ]);
-                                                                        if send.0 + more.0
-                                                                            == money.0
-                                                                        {
+                                                                        if send + more == money {
                                                                             result.push(Solution {
                                                                                 send,
                                                                                 more,
@@ -74,15 +80,10 @@ impl AlphameticSolver for ImperativeSolver {
             }
         }
 
-        result
+        Ok(result)
     }
 
     fn name(&self) -> &'static str {
         "Imperative"
     }
-}
-
-/// Backward compatibility.
-pub fn solutions(digits: &[Digit]) -> Vec<Solution> {
-    ImperativeSolver.solve(digits)
 }

@@ -1,27 +1,34 @@
-//! Monadic solver: `Iterator` as a list monad.
+//! `Iterator` as a list monad, with every bind written out as `flat_map`.
 //!
-//! Each letter binding is a `flat_map` over the digit alphabet filtered
-//! by the already-bound letters; the final `when` / `ret` pair plays the
-//! role of Haskell's `guard` + `return`. The resulting shape is a direct
-//! translation of the list-comprehension style, at the cost of deep
-//! closure nesting and a slow `[x, y, ...].contains(&z)` membership test
-//! (the contrast with the bitmask version lives in [`imperative`]).
+//! This is close to a line-by-line translation of the Python solution in mjd's
+//! [blog post](https://blog.plover.com/prog/monad-search-2.html). Its `bind` is
+//! `flat_map` here, its `guard` is [`when`], and its `unit` is [`ret`]. One
+//! difference: the Python version is strict, while iterators are lazy, so
+//! nothing runs until the final `collect`.
 //!
-//! [`imperative`]: crate::imperative
+//! Membership is an array scan, as in [`NaiveSolver`], so comparing those two
+//! isolates the cost of the paradigm.
+//!
+//! [`NaiveSolver`]: crate::naive::NaiveSolver
+
+use std::convert::Infallible;
 
 use crate::iter_monad::{ret, when};
-use crate::types::{AlphameticSolver, Digit, Solution};
+use crate::types::{AlphameticSolver, Digit, DistinctDigits, Solution};
 use crate::utils::to_money_value;
 
 /// Monadic solver using the `Iterator` monad.
 pub struct MonadicSolver;
 
 impl AlphameticSolver for MonadicSolver {
-    fn solve(&self, digits: &[Digit]) -> Vec<Solution> {
+    type Error = Infallible;
+
+    fn solve(&self, digits: DistinctDigits<'_>) -> Result<Vec<Solution>, Infallible> {
+        let digits = digits.as_slice();
         let iter = digits
             .iter()
             .copied()
-            .filter(move |&z| ![Digit(0)].contains(&z))
+            .filter(move |&z| ![Digit::Zero].contains(&z))
             .flat_map(move |s| {
                 digits
                     .iter()
@@ -43,7 +50,9 @@ impl AlphameticSolver for MonadicSolver {
                                         digits
                                             .iter()
                                             .copied()
-                                            .filter(move |&z| ![Digit(0), s, e, n, d].contains(&z))
+                                            .filter(move |&z| {
+                                                ![Digit::Zero, s, e, n, d].contains(&z)
+                                            })
                                             .flat_map(move |m| {
                                                 digits
                                                     .iter()
@@ -74,8 +83,7 @@ impl AlphameticSolver for MonadicSolver {
                                                                             ]);
 
                                                                         when(
-                                                                            send.0 + more.0
-                                                                                == money.0,
+                                                                            send + more == money,
                                                                             || {
                                                                                 ret(Solution {
                                                                                     send,
@@ -93,15 +101,10 @@ impl AlphameticSolver for MonadicSolver {
                     })
             });
 
-        iter.collect()
+        Ok(iter.collect())
     }
 
     fn name(&self) -> &'static str {
         "Monadic"
     }
-}
-
-/// Backward compatibility.
-pub fn solutions(digits: &[Digit]) -> Vec<Solution> {
-    MonadicSolver.solve(digits)
 }
