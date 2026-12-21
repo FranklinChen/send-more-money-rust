@@ -18,7 +18,8 @@ fp_library = ["dep:fp-library"]
 rayon = "1.12"
 thiserror = "2.0"
 z3 = "0.25"
-genawaiter = "0.99"
+# Its default `proc_macro` feature pulls in the deprecated `proc-macro-hack`.
+genawaiter = { version = "0.99", default-features = false }
 fp-library = { version = "0.17", optional = true }
 
 [dev-dependencies]

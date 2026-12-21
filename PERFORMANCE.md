@@ -9,7 +9,7 @@ Median time for one complete `solve` over all ten digits, fastest first.
 | Parallel | 0.40 ms | 8x faster |
 | Naive | 3.3 ms | baseline |
 | Imperative | 3.4 ms | the same |
-| Generator | 3.9 ms | 1.2x slower |
+| Generator | 3.8 ms | 1.1x slower |
 | Z3 | 5.1 ms | 1.5x slower |
 | Monadic Syntax | 15.6 ms | 4.7x slower |
 | Monadic | 15.8 ms | 4.7x slower |
