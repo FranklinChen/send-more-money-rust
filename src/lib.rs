@@ -3,6 +3,10 @@
 //! Inspired by mjd's blog post
 //! [The list monad in Perl and Python](https://blog.plover.com/prog/monad-search-2.html).
 //!
+//! **New here?** Start with the guided tour in `docs/guide.md`. It introduces each
+//! idea on a puzzle with three letters. The module documentation here goes
+//! deeper into the full solvers.
+//!
 //! Every solver implements [`types::AlphameticSolver`]. Read them in this order,
 //! which runs from plain brute force to no search at all. It is a teaching
 //! order, not a speed ranking; for timings see `PERFORMANCE.md`.
@@ -35,6 +39,11 @@
 #[doc = include_str!("../README.md")]
 struct ReadmeDoctests;
 
+/// Compiles and runs the examples in the guided tour.
+#[cfg(doctest)]
+#[doc = include_str!("../docs/guide.md")]
+struct GuideDoctests;
+
 pub mod analytic;
 #[cfg(feature = "fp_library")]
 pub mod fp_library;
@@ -47,6 +56,8 @@ pub mod monadic_syntax;
 pub mod naive;
 pub mod optimal;
 pub mod parallel;
+#[cfg(kani)]
+mod proofs;
 pub mod types;
 pub mod utils;
 pub mod z3_solver;

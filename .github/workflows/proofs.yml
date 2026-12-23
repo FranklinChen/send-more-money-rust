@@ -1,0 +1,66 @@
+name: Proofs
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  kani:
+    name: Kani
+    # See rust.yml for why this version of Ubuntu.
+    runs-on: ubuntu-26.04
+    env:
+      KANI_VERSION: 0.69.0
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install Z3
+        run: sudo apt-get update && sudo apt-get install --yes libz3-dev
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Cache Kani
+        id: cache
+        uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cargo/bin/kani
+            ~/.cargo/bin/cargo-kani
+            ~/.kani
+          key: kani-${{ env.KANI_VERSION }}-${{ runner.os }}-${{ runner.arch }}
+      - name: Install Kani
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: cargo install --locked kani-verifier --version "$KANI_VERSION"
+      # Downloads what is not cached, including the Rust toolchain Kani uses.
+      - name: Set up Kani
+        run: cargo kani setup
+      - name: Check proofs
+        run: cargo kani --output-format=terse -j
+
+  verus:
+    name: Verus
+    runs-on: ubuntu-26.04
+    env:
+      VERUS_VERSION: 0.2026.12.20.7c69201
+      VERUS_SHA256: eadaef1792343e7bb8c220d63411d228d898085f5a66bca79e15754cf443b365
+      # The exact toolchain that this release of Verus is built against.
+      VERUS_RUST: 1.100.1
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install Verus
+        run: |
+          rustup toolchain install "$VERUS_RUST" --profile minimal
+          archive="$RUNNER_TEMP/verus.zip"
+          curl --fail --silent --show-error --location --retry 3 --output "$archive" \
+            "https://github.com/verus-lang/verus/releases/download/release/$VERUS_VERSION/verus-$VERUS_VERSION-x86-linux.zip"
+          echo "$VERUS_SHA256  $archive" | sha256sum --check
+          unzip -q "$archive" -d "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/verus-x86-linux" >> "$GITHUB_PATH"
+      - name: Check proofs
+        run: |
+          verus --crate-type=lib proofs/warm_up.rs
+          verus --crate-type=lib proofs/uniqueness.rs

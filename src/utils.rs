@@ -4,6 +4,10 @@ use crate::types::{Digit, MoneyValue};
 
 /// Read a slice of base 10 digits, most significant first, as a number.
 ///
+/// Each step shifts what it has one place to the left and adds the next digit:
+/// for `[1, 2, 3]` the values are 0, 1, 12 and 123. This is Horner's method,
+/// and it needs no powers of ten.
+///
 /// # Examples
 ///
 /// ```
@@ -22,6 +26,22 @@ pub fn to_money_value(digits: &[Digit]) -> MoneyValue {
 
 /// A set of digits, stored as a bitmask: bit `i` is set when the digit with
 /// value `i` is a member.
+///
+/// For example, `{0, 5}` is the number with bits 0 and 5 set:
+///
+/// ```text
+/// digit:  9 8 7 6 5 4 3 2 1 0
+/// bit:    0 0 0 0 1 0 0 0 0 1
+/// ```
+///
+/// Each set operation is then an operation on whole numbers:
+///
+/// | Set operation | Bits |
+/// | :--- | :--- |
+/// | Is `d` a member? | `set & (1 << d) != 0` |
+/// | Add `d` | `set \| (1 << d)` |
+/// | Remove `d` | `set & !(1 << d)` |
+/// | Does it contain all of `other`? | `set & other == other` |
 ///
 /// The set is a small `Copy` value, and [`insert`](Self::insert) and
 /// [`remove`](Self::remove) return a new set instead of mutating. That suits

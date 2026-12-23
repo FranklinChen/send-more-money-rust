@@ -16,6 +16,22 @@ Median time for one complete `solve` over all ten digits, fastest first.
 
 Measured on 2026-12-21 with `cargo bench` on an Apple M4 Max (12 performance and 4 efficiency cores), macOS 27.3, Rust 1.100.1 and Z3 5.5.0. Each figure is the middle one of three runs. The machine was in ordinary desktop use, so treat small differences as noise: most medians agreed within about 4% between runs, but Optimal varied by 11% and Parallel by 26%. FpLibrary is not implemented, so it is not measured.
 
+## Try to predict it
+
+Before you read on, cover the table and rank the nine solvers. Which changes do you expect to matter: the data structure, the notation, laziness, 16 cores, or pruning? Most people are surprised at least once.
+
+## Where the time goes
+
+Two counts explain the largest differences in the table:
+
+| | Naive | Optimal |
+| :--- | ---: | ---: |
+| Times the last check is reached | 1,451,520 | 20 |
+| Time | 3.3 ms | 47 ns |
+| Time per check | about 2.3 ns | about 2.4 ns |
+
+Each check costs about the same. Optimal does not work faster. It does less, by a factor of about 70,000, and the running time follows. The close match is partly luck, because the two solvers also do different work on the way to each check. But the lesson is general: **count the work before you try to speed it up.**
+
 ## What the comparisons show
 
 Each comparison changes one thing.

@@ -6,9 +6,56 @@
 //! difference: the Python version is strict, while iterators are lazy, so
 //! nothing runs until the final `collect`.
 //!
-//! Membership is an array scan, as in [`NaiveSolver`], so comparing those two
-//! isolates the cost of the paradigm.
+//! # How to read it
 //!
+//! The nesting looks alarming, but it is one pattern repeated eight times:
+//!
+//! ```text
+//! digits.iter().copied()            // for each digit ...
+//!     .filter(move |&z| /* .. */)   // ... that is not taken ...
+//!     .flat_map(move |s| /* .. */)  // ... call it `s` and do the rest
+//! ```
+//!
+//! The closure given to `flat_map` *is* the rest of the program. That is why
+//! each letter is indented further than the last, and why `s` is visible
+//! everywhere below. Start with a smaller case, where loops and `flat_map` can
+//! be compared side by side:
+//!
+//! ```
+//! let mut with_loops = vec![];
+//! for x in 1..=3 {
+//!     for y in x..=3 {
+//!         if x + y == 4 {
+//!             with_loops.push((x, y));
+//!         }
+//!     }
+//! }
+//!
+//! let with_flat_map: Vec<(u32, u32)> = (1..=3)
+//!     .flat_map(|x| (x..=3).filter(move |&y| x + y == 4).map(move |y| (x, y)))
+//!     .collect();
+//!
+//! assert_eq!(with_loops, [(1, 3), (2, 2)]);
+//! assert_eq!(with_flat_map, with_loops);
+//! ```
+//!
+//! # What to notice
+//!
+//! - **Why `move`?** The inner iterator is returned from the closure that made
+//!   it, and runs later. By then the closure's variables are gone, so it must
+//!   own a copy of `s`. Digits are `Copy`, so taking one costs nothing.
+//! - **There is no `mut`.** Nothing is pushed to a list. The search is a value,
+//!   and `collect` turns it into a `Vec`.
+//! - **Failure is an empty list.** [`when`] yields no items if the sum is wrong,
+//!   and `flat_map` over no items gives no items. No `continue` is needed.
+//!
+//! # What to compare it with
+//!
+//! Membership is an array scan, as in [`NaiveSolver`], so comparing those two
+//! isolates the cost of the paradigm. [`MonadicSyntaxSolver`] is this same code
+//! with the nesting hidden.
+//!
+//! [`MonadicSyntaxSolver`]: crate::monadic_syntax::MonadicSyntaxSolver
 //! [`NaiveSolver`]: crate::naive::NaiveSolver
 
 use std::convert::Infallible;

@@ -23,8 +23,48 @@
 //! `D` and the carries are guessed. Every other letter is *computed* from its
 //! column's equation, not looped over.
 //!
+//! # The whole search
+//!
+//! The search is small enough to write down. With all ten digits available,
+//! `M = 1` and `O = 0`. Then:
+//!
+//! | `c3` | `S` | `E` | `N` | `R` | `D` tried | `Y = D + E - 10` | |
+//! | :-: | :-: | :-: | :-: | :-: | :-- | :-- | :-- |
+//! | 0 | 9 | 2 | 3 | 8 | 4, 5, 6, 7 | all negative | |
+//! | 0 | 9 | 3 | 4 | 8 | 2, 5, 6, 7 | negative, or 0 (taken) | |
+//! | 0 | 9 | 4 | 5 | 8 | 2, 3, 6, 7 | negative, or 0 or 1 (taken) | |
+//! | 0 | 9 | **5** | **6** | **8** | 2, 3, 4, **7** | **2** for `D = 7` | the solution |
+//! | 0 | 9 | 6 | 7 | 8 | 2, 3, 4, 5 | negative, or 0 or 1 (taken) | |
+//! | 0 | 9 | 7 | 8 | none | | | 9 and 8 are taken |
+//! | 0 | 9 | 8 | none | | | | 9 is taken |
+//! | 1 | 8 | any | none | | | | `N` would be negative, or 0 (taken) |
+//!
+//! The table leaves out guesses for `c2` and `c1` that fail at once. For
+//! instance, when `c3 = 0`, guessing `c2 = 0` gives `N = E`. The units column is reached 20
+//! times. Brute force checks 1,451,520 full assignments.
+//!
+//! # What to notice
+//!
+//! - **Look at where branches end.** The last three rows stop before `D` is ever
+//!   tried. Failing early is what makes pruning pay.
+//! - **Order is a design choice.** Starting from the units column would also
+//!   work, but it has two free letters and settles nothing.
+//! - **Available, not used.** The set holds the digits still *available*, the
+//!   opposite of [`ImperativeSolver`]. `take` removes a digit from it and
+//!   fails if the digit is absent, so testing and marking cannot come apart.
+//! - **Shadowing keeps the levels apart.** Each `let Some((n, available)) = ..`
+//!   makes a new `available` for the levels below. The outer one is unchanged,
+//!   so the next loop iteration starts afresh.
+//! - **Subtraction can go below zero.** The values are unsigned, so
+//!   `checked_sub` turns "would be negative" into "no such digit".
+//!
+//! # What to compare it with
+//!
+//! [`ImperativeSolver`] has the same kind of set and no pruning.
 //! [`analytic`](crate::analytic) carries the same reasoning to the end by hand,
 //! leaving nothing to search.
+//!
+//! [`ImperativeSolver`]: crate::imperative::ImperativeSolver
 
 use std::convert::Infallible;
 

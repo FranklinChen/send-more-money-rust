@@ -1,4 +1,26 @@
 //! Domain types, and the [`AlphameticSolver`] trait that every solver implements.
+//!
+//! # Types as promises
+//!
+//! It would be possible to write this project with `u8` and `Vec<u8>` alone. The
+//! types here exist so that the compiler enforces rules that would otherwise be
+//! comments:
+//!
+//! | Type | What it promises |
+//! | :--- | :--- |
+//! | [`Digit`] | It is between 0 and 9. There is no way to write another value. |
+//! | [`DistinctDigits`] | No digit repeats. |
+//! | [`MoneyValue`] | It is the value of a word, not some other number. |
+//! | [`AlphameticSolver::Error`] | How a solver can fail, or that it cannot. |
+//!
+//! The pattern is to check once, at the border, and keep the result in the type.
+//! `Digit::try_from` and `DistinctDigits::try_from` are the borders. Code past
+//! them has nothing to check and no error to handle. This is sometimes called
+//! "parse, don't validate".
+//!
+//! [`Solution`] promises less than you might expect: [`Solution::new`] does not
+//! check the sum. Whether a solver returns *correct* solutions is what the tests
+//! and proofs are for.
 
 use std::error::Error;
 use std::fmt;
@@ -21,6 +43,8 @@ use crate::utils::DigitSet;
 /// assert_eq!(Digit::try_from(10), Err(NotADigit(10)));
 /// ```
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+// Lets the proofs in `src/proofs.rs` ask for any digit.
+#[cfg_attr(kani, derive(kani::Arbitrary))]
 #[repr(u8)]
 pub enum Digit {
     Zero = 0,
@@ -192,8 +216,9 @@ pub trait AlphameticSolver: Send + Sync {
     /// How this solver can fail.
     ///
     /// Solvers that cannot fail use [`Infallible`](std::convert::Infallible),
-    /// which lets callers write `let Ok(solutions) = solver.solve(&digits);`
-    /// with no error case to handle.
+    /// which lets callers write `let Ok(solutions) = solver.solve(digits);`
+    /// with no error case to handle. The compiler accepts that because
+    /// `Infallible` has no values, so an `Err` holding one cannot exist.
     type Error: Error + Send + Sync + 'static;
 
     /// Find every solution that assigns the eight letters distinct members of

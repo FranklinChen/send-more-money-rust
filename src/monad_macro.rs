@@ -1,6 +1,42 @@
 //! The [`mdo!`] macro, which imitates Haskell's
 //! [`do`](https://en.wikibooks.org/wiki/Haskell/do_notation) notation.
 //!
+//! # How it works
+//!
+//! The macro peels off the first statement, translates it, and calls itself on
+//! the rest. Take this block:
+//!
+//! ```text
+//! mdo! { x =<< xs;  when x > 2;  ret ret(x) }
+//! ```
+//!
+//! It expands in three steps, each handling one statement:
+//!
+//! ```text
+//! xs.flat_map(move |x| mdo! { when x > 2;  ret ret(x) })
+//! xs.flat_map(move |x| if !(x > 2) { mzero() } else { mdo! { ret ret(x) } })
+//! xs.flat_map(move |x| if !(x > 2) { mzero() } else { ret(x) })
+//! ```
+//!
+//! So a flat list of statements becomes nested closures, and `x` is in scope for
+//! everything after it. All this happens before type checking, so the compiler
+//! sees only the last line.
+//!
+//! `ret ret(x)` looks like a mistake, but the two words differ. The first is the
+//! macro's keyword for "this is the final statement". The second is the function
+//! [`ret`](crate::iter_monad::ret), which wraps a value.
+//!
+//! # Why a macro?
+//!
+//! Haskell's `do` works for *every* monad, because Haskell can express "any type
+//! constructor `M` with these operations". Rust has no direct way to say that.
+//! The macro avoids the question: it writes the text `.flat_map(..)` and lets the
+//! compiler decide whether that makes sense for the type at hand.
+//!
+//! To see a real expansion, install
+//! [`cargo-expand`](https://github.com/dtolnay/cargo-expand) and run
+//! `cargo expand monadic_syntax`.
+//!
 //! [`mdo!`]: crate::mdo
 
 /// Write nested `flat_map` calls as a flat list of statements.

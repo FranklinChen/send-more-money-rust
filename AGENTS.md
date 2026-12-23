@@ -1,6 +1,6 @@
 # Contributor guide
 
-For anyone changing this repository, human or coding agent. `README.md` introduces the project and `PERFORMANCE.md` holds the measurements.
+For anyone changing this repository, human or coding agent. `README.md` introduces the project, `docs/guide.md` teaches it, and `PERFORMANCE.md` holds the measurements.
 
 ## What this project is for
 
@@ -30,9 +30,13 @@ cargo clippy --all-targets --all-features -- -D warnings
 RUSTDOCFLAGS="-D warnings" cargo doc --no-deps --all-features
 cargo bench                                       # time every solver
 cargo bench -- bench_optimal                      # time one solver
+cargo kani                                        # check src/proofs.rs
+cargo kani --harness solution_is_unique           # check one proof
+verus --crate-type=lib proofs/uniqueness.rs       # check the uniqueness proof
+cargo run --release --example tour                # run every solver once
 ```
 
-CI (`.github/workflows/rust.yml`) runs the tests and all three lint commands, and runs each benchmark once without timing it. All of it must pass.
+CI (`.github/workflows/rust.yml`) runs the tests and all three lint commands, and runs each benchmark once without timing it. All of it must pass. `.github/workflows/proofs.yml` checks the proofs, with pinned versions of [Kani](https://github.com/model-checking/kani) and [Verus](https://github.com/verus-lang/verus). You only need those tools to work on the proofs.
 
 ## Architecture
 
@@ -61,11 +65,25 @@ pub trait AlphameticSolver: Send + Sync {
 | `tests/proptests.rs` | Random digit orderings, `Digit`, `DistinctDigits`, `DigitSet` and `to_money_value` |
 | `tests/mdo.rs` | `mdo!` syntax beyond what `monadic_syntax` uses |
 | `benches/bench.rs` | One benchmark per solver |
+| `src/proofs.rs` | Kani proofs about the real code, compiled only under `cfg(kani)` |
+| `proofs/uniqueness.rs` | Verus proof that the solution is unique; not part of the crate |
+| `proofs/warm_up.rs` | The same for the guide's three-letter puzzle, with the notation explained |
+| `docs/guide.md` | The guided tour. Its Rust examples run as doctests |
+| `examples/tour.rs` | Runs every solver once |
 
 Things that are easy to get wrong:
 
 - **`mdo!` arm order.** `macro_rules!` takes the first arm that matches, and `when (x)` also parses as a function call. The `when` arm must stay ahead of the bare-expression arm.
 - **`fp_library` is meant to be unimplemented.** It is an exercise, behind a cargo feature of the same name. Do not fill it in unless asked. Until then `solve` returns an error.
+
+## Proofs
+
+- **Kani or Verus?** Kani checks the crate's own code automatically, but only when loops are short and bounded. Verus checks an argument you write out, so use it when the reasoning is the point.
+- **Never weaken a claim to make a proof pass.** Do not use `assume`, `admit` or `external_body` in Verus. In Kani, `kani::assume` is only for stating the inputs a claim is about; pair it with `kani::cover!` to show that some input satisfies it.
+- **See a new proof fail once.** Break the code or the claim, and check that the proof is rejected.
+- **`proofs/uniqueness.rs` follows `src/analytic.rs`.** The step numbers match, so change both together.
+- **Known limit:** Kani did not finish within 100 seconds on `OptimalSolver` with an arbitrary subset of digits. The tests cover all 1024 subsets instead.
+- When updating Verus in CI, change its version, checksum and Rust toolchain together.
 
 ## Changing a solver
 
@@ -80,6 +98,18 @@ Things that are easy to get wrong:
 3. Add a `#[case::name(...)]` row to **both** tests in `tests/solutions.rs`.
 4. Add a `bench_name` function to `benches/bench.rs`.
 5. Add a row to the tables in `README.md` and `PERFORMANCE.md`.
+6. Add it to `examples/tour.rs`, and add a stop to `docs/guide.md`.
+
+## Teaching documents
+
+The documentation is the product here, as much as the code is.
+
+- **Each idea has two homes.** `docs/guide.md` introduces it on `ME + ME = BEE`. The module documentation explains how the full solver uses it. Do not copy one into the other.
+- **Module documentation has a shape:** what it is, how it works or how to read it, "What to notice", "What to compare it with".
+- **Ask before telling.** In the guide, put the question first and the answer in a `<details>` block.
+- **Check every number and every claimed answer** by running something. The search counts (1,451,520 and 20) appear in the guide, `PERFORMANCE.md`, `naive.rs` and `optimal.rs`.
+- **Do not hide lines in the guide's examples.** GitHub shows lines that start with `# `, which rustdoc hides.
+- **Explain a term where it first appears,** and add it to the guide's glossary.
 
 ## Style
 

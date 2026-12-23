@@ -1,18 +1,51 @@
 //! Baseline solver: nested loops that test membership with `slice.contains`.
 //!
-//! This is the brute-force search written as plainly as possible. It is the
-//! control for two comparisons, each of which changes one thing:
+//! This is the brute-force search written as plainly as possible: one loop per
+//! letter, and a check of the sum in the middle.
+//!
+//! # The search as a tree
+//!
+//! Each loop chooses a digit for one letter, so the loops walk a tree. This is
+//! how many choices survive the "is it taken?" test at each level, given all ten
+//! digits:
+//!
+//! | Letter | Choices so far |
+//! | :----- | -------------: |
+//! | `S`    |              9 |
+//! | `E`    |             81 |
+//! | `N`    |            648 |
+//! | `D`    |          4,536 |
+//! | `M`    |         24,192 |
+//! | `O`    |        120,960 |
+//! | `R`    |        483,840 |
+//! | `Y`    |      1,451,520 |
+//!
+//! Most of the work is at the bottom. Making the innermost loop cheaper, or
+//! removing it, matters far more than anything done near the top.
+//!
+//! # What to notice
+//!
+//! - **The sum is checked only at the bottom.** `D`, `E` and `Y` alone decide
+//!   whether the units column works, yet the search picks five other letters
+//!   too. [`OptimalSolver`] is what you get by fixing that.
+//! - **Work is done as early as it can be.** `send` is computed once its four
+//!   letters are known, not again for every `Y`. The solvers compared with this
+//!   one do the same, so that the comparison stays fair.
+//! - **The scan is not necessarily slow.** The arrays hold at most seven
+//!   one-byte digits and their lengths are known at compile time. See
+//!   `PERFORMANCE.md` for what it measures.
+//!
+//! # What to compare it with
+//!
+//! This is the control for two experiments, each of which changes one thing:
 //!
 //! - [`ImperativeSolver`] swaps the array scan for a [`DigitSet`] bitmask.
 //! - [`MonadicSolver`] keeps the array scan but swaps the loops for `flat_map`.
 //!
-//! The arrays scanned here hold at most seven one-byte digits and their lengths
-//! are known at compile time, so do not assume the scan is slow: see
-//! `PERFORMANCE.md` for what it measures.
-//!
 //! [`DigitSet`]: crate::utils::DigitSet
 //! [`ImperativeSolver`]: crate::imperative::ImperativeSolver
 //! [`MonadicSolver`]: crate::monadic::MonadicSolver
+//! [`OptimalSolver`]: crate::optimal::OptimalSolver
 
 use std::convert::Infallible;
 

@@ -3,10 +3,43 @@
 //! Each choice of `S` and `E` becomes an independent task, 81 in all when every
 //! digit is available. A task runs the rest of the [`ImperativeSolver`] search
 //! sequentially and returns its own `Vec`, so the workers share no mutable
-//! state. Splitting on two letters gives `rayon` enough tasks to balance across
-//! cores while keeping each one large relative to the cost of dispatching it.
+//! state.
+//!
+//! # How large should a task be?
+//!
+//! This is the main decision when making a program parallel. Handing out a task
+//! has a cost, so each task must be worth it. But with too few tasks, some cores
+//! finish early and sit idle.
+//!
+//! | Split on | Tasks | Full assignments in each |
+//! | :------- | ----: | -----------------------: |
+//! | `S` | 9 | 161,280 |
+//! | `S`, `E` | 81 | about 18,000 |
+//! | `S`, `E`, `N` | 648 | about 2,240 |
+//! | all eight | 1,451,520 | 1 |
+//!
+//! Nine tasks cannot keep more than nine cores busy. The last row would spend
+//! its time handing out work. Splitting on two letters is a middle course:
+//! several tasks for each core, and each one large.
+//!
+//! # What to notice
+//!
+//! - **There is no lock.** The tempting design is one shared `Mutex<Vec<_>>`
+//!   that every worker pushes to. Here each task returns a value and `rayon`
+//!   joins the values, so there is nothing to protect.
+//! - **The order is still fixed.** `rayon` joins results in the order of the
+//!   input, not in the order in which tasks finish. The answer is the same on
+//!   every run.
+//! - **The compiler checks the sharing.** The closures only read `digits`. If
+//!   they changed shared data without protection, this would not compile.
+//!
+//! # What to compare it with
+//!
+//! [`ImperativeSolver`] does the same work on one thread. [`OptimalSolver`] uses
+//! one thread too, but does far less work.
 //!
 //! [`ImperativeSolver`]: crate::imperative::ImperativeSolver
+//! [`OptimalSolver`]: crate::optimal::OptimalSolver
 
 use std::convert::Infallible;
 

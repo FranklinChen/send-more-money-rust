@@ -9,7 +9,25 @@
 //! [`OptimalSolver`](crate::optimal::OptimalSolver) is what running even a
 //! well-pruned search costs.
 //!
-//! ## Derivation
+//! The derivation is also machine-checked, step by step, by Verus: see
+//! `proofs/uniqueness.rs`.
+//!
+//! # What to notice
+//!
+//! - **It is a constant, but not a trick.** The program is short because the
+//!   thinking happened elsewhere. The risk moves too: a mistake in the
+//!   derivation would be a wrong answer that no code here could detect.
+//! - **It still reads its input.** The answer needs eight particular digits. If
+//!   one is missing there is no solution, and returning the constant regardless
+//!   would be a bug.
+//! - **It does not generalize.** [`Z3Solver`](crate::z3_solver::Z3Solver) can be
+//!   given another puzzle by changing its rules. This would have to be worked
+//!   out again.
+//!
+//! # Derivation
+//!
+//! Try each step yourself before you read its explanation. The bold text is what
+//! to prove.
 //!
 //! ```text
 //!           S E N D
@@ -33,7 +51,7 @@
 //!    leading digit (`M ≠ 0`) and `c4 ∈ {0, 1}`, we get `M = 1`.
 //!
 //! 2. **`O = 0`.** Thousands: `S + 1 + c3 = O + 10`, so `S + c3 = O + 9`.
-//!    With `S ≤ 9` and `c3 ≤ 1`, the LHS is at most `10`, forcing
+//!    With `S ≤ 9` and `c3 ≤ 1`, the left side is at most `10`, forcing
 //!    `O ∈ {0, 1}`. But `M = 1` is taken, so `O = 0`.
 //!
 //! 3. **`c3 = 0`, `S = 9`, `c2 = 1`, `N = E + 1`.** Hundreds now reads

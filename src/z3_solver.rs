@@ -2,14 +2,44 @@
 //!
 //! Nothing here says *how* to search. The code describes the rules (digit
 //! ranges, distinct letters, nonzero leading letters and the sum), then asks Z3
-//! for a model. After each model it adds a constraint ruling that model out and
-//! asks again. Only when Z3 proves that no model is left is the list complete.
+//! for values that obey them. The approach carries over to problems where
+//! writing a search by hand is impractical.
 //!
-//! The approach carries over to problems where writing a search by hand is
-//! impractical.
+//! # How it works
 //!
-//! This is the one solver that can fail, because Z3 may give up. See
-//! [`Z3Error`].
+//! `Int` is not a number but an *expression*. `send + more` builds a larger
+//! expression and adds nothing up. `word` is the clearest example: it has the
+//! same shape as [`to_money_value`], but one produces a number and the other
+//! produces a formula.
+//!
+//! Z3 answers one question: can these formulas all be true? To list *every*
+//! solution, `enumerate` asks repeatedly:
+//!
+//! ```text
+//! loop:
+//!     Sat      record the solution, then add the rule "not this one again"
+//!     Unsat    proved: there are no more. The list is complete.
+//!     Unknown  Z3 gave up. The list may be incomplete, so report an error.
+//! ```
+//!
+//! For this puzzle Z3 is asked twice. The first answer finds the solution, and
+//! the second proves that it is the only one.
+//!
+//! # What to notice
+//!
+//! - **Order does not matter.** The rules could be stated in any order without
+//!   changing the meaning. In every other solver, order *is* the algorithm.
+//! - **"No" and "don't know" are different.** This is the one solver that can
+//!   fail. If it returned an empty list when Z3 gave up, that would look like
+//!   proof that no solution exists. See [`Z3Error`].
+//! - **Results are checked at the border.** Z3 returns arbitrary integers. They
+//!   are converted to [`Digit`] at once, and a value that is not a digit is an
+//!   error, not something to assume away.
+//!
+//! # What to compare it with
+//!
+//! [`OptimalSolver`](crate::optimal::OptimalSolver) contains ideas about *this*
+//! puzzle that a person had to find. Here a general tool has to find its own.
 
 use crate::types::{AlphameticSolver, Digit, DistinctDigits, Solution};
 use crate::utils::to_money_value;

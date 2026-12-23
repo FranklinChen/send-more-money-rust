@@ -3,14 +3,28 @@
 //! **Unimplemented on purpose:** the body is left as an exercise. `solve`
 //! returns [`Unimplemented`], and this solver is not in the tests or benchmarks.
 //!
-//! ## What it is meant to show
+//! # What it is meant to show
 //!
 //! [`MonadicSolver`] and [`MonadicSyntaxSolver`] are both tied to one concrete
-//! monad, `Iterator`. `fp-library` abstracts over the monad *itself*, using the
-//! Brand pattern (type-level defunctionalization) to imitate higher-kinded
-//! types on stable Rust.
+//! monad, `Iterator`. Suppose you want to write the search once, and choose the
+//! monad later: `Vec` for every solution, or `Option` for just one. You would
+//! like to write a function that is generic over the container itself:
 //!
-//! ## The exercise
+//! ```text
+//! fn search<M: Monad>(digits: M<Digit>) -> M<Solution>    // Not legal Rust
+//! ```
+//!
+//! Here `M` stands for `Vec` or `Option`, not for `Vec<Digit>`. A type parameter
+//! that itself takes a parameter is called *higher-kinded*, and Rust does not
+//! have them.
+//!
+//! `fp-library` works around this with the *Brand* pattern, also called
+//! type-level defunctionalization. An ordinary type, such as `VecBrand`, stands
+//! for "`Vec`, still waiting for its item type". A trait then maps the brand and
+//! an item type to the real `Vec<Item>`. A brand is an ordinary type, so it can
+//! be an ordinary type parameter.
+//!
+//! # The exercise
 //!
 //! Choose how to model the search:
 //!
@@ -19,8 +33,12 @@
 //! - A `Foldable::fold` that threads the remaining digits through as state,
 //!   which avoids the nesting.
 //!
-//! When it works, replace [`Unimplemented`] with `Infallible`. Then follow "Adding a solver" in `AGENTS.md`, putting
-//! `#[cfg(feature = "fp_library")]` on each new test case and benchmark.
+//! Start with the three-letter puzzle in `docs/guide.md` before trying eight
+//! letters.
+//!
+//! When it works, replace [`Unimplemented`] with `Infallible`. Then follow
+//! "Adding a solver" in `AGENTS.md`, putting `#[cfg(feature = "fp_library")]` on
+//! each new test case and benchmark.
 //!
 //! The module sits behind the `fp_library` cargo feature so that default builds
 //! do not compile the `fp-library` crate. Enable it with

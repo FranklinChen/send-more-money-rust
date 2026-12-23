@@ -2,15 +2,56 @@
 //!
 //! It reads like [`ImperativeSolver`], but `co.yield_(..).await` suspends the
 //! coroutine and hands each solution to the consumer as it is found. That
-//! combines the look of nested loops with the laziness of an iterator, much
-//! like Python's `yield`. Stable Rust has no built-in generators, so `genawaiter` builds them
-//! from `async` blocks.
+//! combines the look of nested loops with the laziness of an iterator, much like
+//! Python's `yield`. Stable Rust has no built-in generators, so `genawaiter`
+//! builds them from `async` blocks.
+//!
+//! # How it works
+//!
+//! The compiler turns an `async` block into a state machine: a value that stores
+//! the local variables and the point to resume from. That is just what a
+//! generator needs. Asking for the next item resumes the machine, which runs to
+//! the next `yield_` and stops again. This example records the order of events:
+//!
+//! ```
+//! use std::cell::RefCell;
+//! use genawaiter::rc::Gen;
+//!
+//! let log = RefCell::new(vec![]);
+//! let mut items = Gen::new(|co| async {
+//!     let co = co;
+//!     log.borrow_mut().push("started");
+//!     co.yield_(1).await;
+//!     log.borrow_mut().push("resumed");
+//!     co.yield_(2).await;
+//! })
+//! .into_iter();
+//!
+//! log.borrow_mut().push("created"); // Creating it runs none of its code.
+//! assert_eq!(items.next(), Some(1));
+//! log.borrow_mut().push("got 1");
+//! assert_eq!(items.next(), Some(2));
+//! assert_eq!(*log.borrow(), ["created", "started", "got 1", "resumed"]);
+//! ```
+//!
+//! The two sides take turns, all on one thread. Nothing runs in parallel.
+//!
+//! # What to notice
+//!
+//! - **It is `async` without a runtime.** `await` only means "pause here". There
+//!   is no input, output or scheduling involved.
+//! - **The laziness is not used here.** `solve` collects every solution, so the
+//!   trait's callers do not benefit from it. It would matter to a caller that
+//!   wanted only the first solution of a puzzle with many.
+//!
+//! # What to compare it with
 //!
 //! The search is the same bitmask search as [`ImperativeSolver`], so comparing
-//! the two isolates the cost of the coroutine. Note that `solve` collects every
-//! solution, so the trait's callers do not benefit from the laziness.
+//! the two isolates the cost of the coroutine. [`MonadicSolver`] is lazy too,
+//! but there the program's structure shows it.
 //!
 //! [`ImperativeSolver`]: crate::imperative::ImperativeSolver
+//! [`MonadicSolver`]: crate::monadic::MonadicSolver
 
 use std::convert::Infallible;
 

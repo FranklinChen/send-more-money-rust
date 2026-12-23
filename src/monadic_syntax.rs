@@ -5,8 +5,29 @@
 //! each binding takes one flat line. It shows how close a syntactic macro can
 //! get to `do`-notation without higher-kinded types.
 //!
+//! # How to read it
+//!
+//! | Written | Read as |
+//! | :------ | :------ |
+//! | `e =<< choices;` | "`e` is one of these choices" |
+//! | `let send = ..;` | "call this `send`" |
+//! | `when condition;` | "give up on this path unless this holds" |
+//! | `ret ret(x)` | "this path succeeds with `x`" |
+//!
+//! Read from top to bottom, it is close to a statement of the puzzle. But order
+//! still matters: this is a search, and each line runs once for every choice
+//! made above it. Compare [`Z3Solver`], where order means nothing.
+//!
+//! # What to compare it with
+//!
+//! Open this next to [`MonadicSolver`]. They are the same program, so any
+//! preference between them is about notation alone. Then open it next to
+//! [`NaiveSolver`]: the shape is that of the loops, without the indentation.
+//!
 //! [`mdo!`]: crate::mdo
 //! [`MonadicSolver`]: crate::monadic::MonadicSolver
+//! [`NaiveSolver`]: crate::naive::NaiveSolver
+//! [`Z3Solver`]: crate::z3_solver::Z3Solver
 
 use std::convert::Infallible;
 
